@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Détection de présence Wi-Fi CSI</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            text-align: center; 
+            background-color: #F4F6F8; /* Gris clair du poster */
+            margin: 0; padding: 0;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh;
+        }
+        h1 { color: #1B3A5C; /* Bleu foncé */ margin-bottom: 10px; }
+        p { color: #5A6B7B; font-size: 18px; margin-bottom: 40px; }
+        
+        #zone-detection {
+            width: 300px; height: 300px; 
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 28px; font-weight: bold; color: white;
+            transition: background-color 0.3s ease, transform 0.3s ease;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            border: 4px solid #E6EAEE;
+        }
+        
+        /* Couleurs d'état */
+        .idle { background-color: #4CAF50; transform: scale(1); } /* Vert */
+        .motion { background-color: #F44336; transform: scale(1.05); } /* Rouge */
+        .offline { background-color: #9E9E9E; transform: scale(1); } /* Gris */
+
+        #status-text { margin-top: 30px; font-size: 16px; color: #5A6B7B; }
+    </style>
+</head>
+<body>
+    <h1>Projet IoT : Détection par Wi-Fi CSI</h1>
+    <p>Passez entre le téléphone et l'ESP32 pour tester.</p>
+    
+    <div id="zone-detection" class="offline">Connexion...</div>
+    
+    <div id="status-text">En attente du serveur Python...</div>
+
+    <script>
+        // Connexion au serveur Python en local
+        const ws = new WebSocket('ws://localhost:8085');
+        const zone = document.getElementById('zone-detection');
+        const statusText = document.getElementById('status-text');
+
+        ws.onopen = function() {
+            statusText.innerText = "Connecté à l'ESP32. En attente de mouvement...";
+            zone.className = 'idle';
+            zone.innerText = 'IMMOBILE';
+        };
+
+        ws.onmessage = function(event) {
+            const etat = event.data;
+            if (etat === "motion") {
+                zone.className = 'motion';
+                zone.innerText = 'MOUVEMENT !';
+            } else if (etat === "idle") {
+                zone.className = 'idle';
+                zone.innerText = 'IMMOBILE';
+            }
+        };
+
+        ws.onclose = function() {
+            zone.className = 'offline';
+            zone.innerText = 'DÉCONNECTÉ';
+            statusText.innerText = "Le serveur Python est arrêté.";
+        };
+    </script>
+</body>
+</html>

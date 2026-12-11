@@ -1,0 +1,54 @@
+import serial
+import asyncio
+import websockets
+
+
+PORT_SERIE = 'COM7'  
+BAUD_RATE = 115200
+
+connected_clients = set()
+
+async def handler(websocket):
+    connected_clients.add(websocket)
+    try:
+        await websocket.wait_closed()
+    finally:
+        connected_clients.remove(websocket)
+
+async def lire_arduino():
+    try:
+        ser = serial.Serial(PORT_SERIE, BAUD_RATE, timeout=1)
+        print(f" Connecté à l'ESP32 sur {PORT_SERIE}. En attente de données...")
+        print(" Ouvrez le fichier index.html dans votre navigateur !")
+    except Exception as e:
+        print(f" Erreur de connexion au port {PORT_SERIE} : {e}")
+        print("Vérifiez que le Moniteur Série Arduino est bien FERMÉ.")
+        return
+
+    while True:
+        try:
+            ligne = ser.readline().decode('utf-8', errors='ignore').strip()
+            if ligne:
+                etat = None
+                if "Motion detected" in ligne:
+                    etat = "motion"
+                    print(" Mouvement détecté")
+                elif "Idle" in ligne:
+                    etat = "idle"
+                    print(" Immobile")
+                    
+                if etat and connected_clients:
+                    for client in connected_clients.copy():
+                        await client.send(etat)
+        except Exception as e:
+            print(f"Erreur de lecture : {e}")
+            break
+        await asyncio.sleep(0.01)
+
+async def main():
+    # Lance le serveur WebSocket en arrière-plan
+    async with websockets.serve(handler, "localhost", 8085):
+        await lire_arduino()
+
+if __name__ == "__main__":
+    asyncio.run(main())
